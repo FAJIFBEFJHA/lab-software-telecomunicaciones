@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard IoT — Software de Telecomunicaciones Lab 2</title>
+    <link rel="stylesheet" href="/dashboard/css/styles.css">
+</head>
+<body>
+    <!-- Encabezado Principal -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo-area">
+                <span class="logo-icon">📡</span>
+                <div>
+                    <h1>Laboratorio 2 — Dashboard IoT</h1>
+                    <div class="subtitle">Monitoreo y Gestión ESP32 (HTTPS &amp; MQTT)</div>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="auto-refresh-control">
+                    <label class="toggle-label" title="Refrescar automáticamente cada 5 segundos">
+                        <input type="checkbox" id="toggle-auto-refresh" checked>
+                        <span>Auto-refresco (5s)</span>
+                    </label>
+                    <span id="auto-refresh-countdown" class="text-muted">(5s)</span>
+                </div>
+                <button id="btn-manual-refresh" class="btn btn-secondary btn-sm" title="Refrescar datos manualmente">
+                    🔄 Refrescar
+                </button>
+                <div class="auth-status-container">
+                    <span id="auth-status-badge" class="status-indicator offline"></span>
+                    <span id="auth-status-text">Sin Token</span>
+                </div>
+                <button id="btn-open-token" class="btn btn-outline btn-sm">
+                    🔑 Token / Sesión
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- Sección 1: Tarjetas de Dispositivos -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-icon">🖲️</span> Nodos ESP32 Registrados
+                </h2>
+                <div class="text-muted" style="font-size: 0.82rem;">
+                    Seleccione una tarjeta para visualizar telemetría y ajustar configuración.
+                </div>
+            </div>
+            <div id="device-cards-container" class="device-grid">
+                <div class="empty-state">Cargando dispositivos...</div>
+            </div>
+        </section>
+
+        <!-- Sección 2: Historial y Gráficas de Telemetría -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-icon">📈</span> Telemetría e Historial de Sensores
+                </h2>
+                <div class="filter-group">
+                    <label for="select-device-telemetry">Nodo activo:</label>
+                    <select id="select-device-telemetry" class="form-control" style="font-weight: 600;">
+                        <option value="">Cargando...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Barra de Filtros de Telemetría -->
+            <form id="form-telemetry-filters" class="filter-bar">
+                <div class="filter-group">
+                    <label for="filter-time-field">Campo temporal:</label>
+                    <select id="filter-time-field" class="form-control">
+                        <option value="received_at" selected>received_at (Servidor UTC)</option>
+                        <option value="timestamp">timestamp (NVS / ESP32)</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-telemetry-limit">Límite:</label>
+                    <select id="filter-telemetry-limit" class="form-control">
+                        <option value="15">15 registros</option>
+                        <option value="25">25 registros</option>
+                        <option value="50" selected>50 registros</option>
+                        <option value="100">100 registros</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-telemetry-from">Desde:</label>
+                    <input type="datetime-local" id="filter-telemetry-from" class="form-control">
+                </div>
+                <div class="filter-group">
+                    <label for="filter-telemetry-to">Hasta:</label>
+                    <input type="datetime-local" id="filter-telemetry-to" class="form-control">
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-left: auto;">
+                    <button type="submit" class="btn btn-primary btn-sm">Aplicar Filtros</button>
+                    <button type="button" id="btn-reset-telemetry-filters" class="btn btn-outline btn-sm">Limpiar</button>
+                </div>
+            </form>
+
+            <!-- Métricas Resumen -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Último Estado PIR</span>
+                    <span id="stat-pir-last" class="stat-value">--</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Movimientos Detectados</span>
+                    <span id="stat-pir-motion" class="stat-value">0</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Última Señal Wi-Fi</span>
+                    <span id="stat-rssi-last" class="stat-value">--</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">RSSI Promedio</span>
+                    <span id="stat-rssi-avg" class="stat-value">--</span>
+                </div>
+            </div>
+
+            <!-- Gráficas PIR y RSSI -->
+            <div class="charts-row">
+                <div class="card chart-card">
+                    <div class="chart-header">
+                        <h3>Onda Digital Sensor PIR (0: Reposo / 1: Movimiento)</h3>
+                        <span class="badge badge-success">Digital Waveform</span>
+                    </div>
+                    <div class="chart-canvas-wrapper">
+                        <canvas id="chart-pir"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card">
+                    <div class="chart-header">
+                        <h3>Intensidad de Señal Wi-Fi RSSI (dBm)</h3>
+                        <span class="badge badge-info">dBm Link Margin</span>
+                    </div>
+                    <div class="chart-canvas-wrapper">
+                        <canvas id="chart-rssi"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Registros de Telemetría -->
+            <div class="card" style="padding: 0;">
+                <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="font-size: 0.95rem; font-weight: 600;">Detalle de Muestras de Telemetría</h3>
+                    <span id="telemetry-count" class="badge badge-secondary">0 registros</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Secuencia</th>
+                                <th>received_at (UTC)</th>
+                                <th>timestamp (ts)</th>
+                                <th>PIR (value)</th>
+                                <th>RSSI (dBm)</th>
+                                <th>Origen PIR / Extensions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="telemetry-table-body">
+                            <tr><td colspan="7" class="text-center text-muted">Seleccione un dispositivo para cargar telemetría.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección 3: Formulario de Configuración (PUT) -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-icon">⚙️</span> Configuración del Dispositivo
+                </h2>
+            </div>
+            <div class="config-layout">
+                <div class="card config-form-card">
+                    <div>
+                        <h3 style="font-size: 1rem; margin-bottom: 0.25rem;">Ajustar Parámetro de Nodo</h3>
+                        <div class="text-muted" style="font-size: 0.8rem;">
+                            Dispositivo objetivo: <strong id="config-device-name" class="text-info">Seleccione un dispositivo</strong>
+                        </div>
+                    </div>
+
+                    <form id="form-config">
+                        <div class="form-group">
+                            <label for="config-key">Clave de Configuración (key):</label>
+                            <input type="text" id="config-key" class="form-control" placeholder="Ej: sampling_interval_ms, mode, led_state" required pattern="[A-Za-z0-9_-]{1,64}">
+                            <span class="form-helper">1 a 64 caracteres alfanuméricos, guion o subrayado.</span>
+                        </div>
+                        <div class="form-group" style="margin-top: 0.75rem;">
+                            <label for="config-value">Valor (value):</label>
+                            <textarea id="config-value" class="form-control" rows="3" placeholder='Ej: 10000 o {"threshold": 2.5, "enabled": true}' required></textarea>
+                            <span class="form-helper">Cualquier valor JSON válido (número, texto, booleano, objeto o lista hasta 4096 bytes).</span>
+                        </div>
+                        <div style="margin-top: 1rem;">
+                            <button type="submit" id="btn-submit-config" class="btn btn-primary">
+                                Persistir Configuración (PUT)
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="config-feedback" style="display: none;"></div>
+                </div>
+
+                <div class="config-docs-card">
+                    <h4>Contrato REST C2 — PUT /api/v1/devices/{id}/config</h4>
+                    <p>
+                        Esta operación actualiza o inserta atómicamente la pareja <code>(device_id, key)</code> en la tabla de configuraciones de MariaDB.
+                    </p>
+                    <ul>
+                        <li><strong>persisted: true:</strong> Indica que el valor ha quedado validado y guardado en la base de datos con marca temporal UTC.</li>
+                        <li><strong>Entrega inalámbrica:</strong> El backend almacena la clave pero <em>no afirma la entrega física inmediata al firmware del ESP32</em> (el nodo puede consultarla periódicamente o recibirla en su próximo ciclo de escucha).</li>
+                        <li><strong>Autorización:</strong> Requiere token con privilegios administrativos (Bearer).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección 4: Tabla Paginada de Eventos -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-icon">🔔</span> Registro de Eventos del Sistema
+                </h2>
+            </div>
+
+            <!-- Filtros de Eventos -->
+            <form id="form-events-filters" class="filter-bar">
+                <div class="filter-group">
+                    <label for="filter-events-device">Dispositivo:</label>
+                    <select id="filter-events-device" class="form-control">
+                        <option value="">Todos los dispositivos</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-events-severity">Severidad:</label>
+                    <select id="filter-events-severity" class="form-control">
+                        <option value="">Todas</option>
+                        <option value="info">info</option>
+                        <option value="warning">warning</option>
+                        <option value="error">error</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-events-type">Tipo:</label>
+                    <input type="text" id="filter-events-type" class="form-control" placeholder="Ej: connection, pir_motion">
+                </div>
+                <div class="filter-group">
+                    <label for="filter-events-from">Desde:</label>
+                    <input type="datetime-local" id="filter-events-from" class="form-control">
+                </div>
+                <div class="filter-group">
+                    <label for="filter-events-to">Hasta:</label>
+                    <input type="datetime-local" id="filter-events-to" class="form-control">
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-left: auto;">
+                    <button type="submit" class="btn btn-primary btn-sm">Filtrar Eventos</button>
+                    <button type="button" id="btn-reset-events-filters" class="btn btn-outline btn-sm">Limpiar</button>
+                </div>
+            </form>
+
+            <!-- Tabla de Eventos -->
+            <div class="card" style="padding: 0;">
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Fecha / Hora (UTC)</th>
+                                <th>Dispositivo</th>
+                                <th>Tipo</th>
+                                <th>Severidad</th>
+                                <th>Detalle JSON</th>
+                            </tr>
+                        </thead>
+                        <tbody id="events-table-body">
+                            <tr><td colspan="6" class="text-center text-muted">Cargando eventos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination-bar">
+                    <button id="btn-events-prev" class="btn btn-outline btn-sm" disabled>← Anterior</button>
+                    <span id="events-page-info" class="page-info">Registros 0-0</span>
+                    <button id="btn-events-next" class="btn btn-outline btn-sm" disabled>Siguiente →</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal para ingresar Token de Administrador -->
+    <div id="modal-token" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Autenticación Administrativa</h3>
+                <button type="button" id="btn-close-token" class="btn-outline btn-sm" style="border: none; font-size: 1.2rem; cursor: pointer;">&times;</button>
+            </div>
+            <form id="form-token">
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                    Ingrese el <strong>Token de Administrador</strong> (el valor del campo <code>"token"</code> en <code>config/admin.local.json</code>, <strong>no</strong> el hash):
+                </p>
+                <div class="form-group">
+                    <label for="input-token">Token Bearer:</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="password" id="input-token" class="form-control" placeholder="Copie el campo 'token' de admin.local.json..." required style="font-family: monospace; flex: 1;">
+                        <button type="button" id="btn-toggle-token-visibility" class="btn btn-outline btn-sm" title="Mostrar/Ocultar token" style="padding: 0.35rem 0.65rem;">👁️</button>
+                    </div>
+                </div>
+                <div id="token-modal-error" class="alert alert-danger" style="display: none; margin-top: 0.75rem; padding: 0.5rem 0.75rem; font-size: 0.78rem;"></div>
+                <div class="alert-note" style="margin-top: 0.85rem;">
+                    💡 <strong>Nota:</strong> En <code>config/admin.local.json</code> existen dos campos: <code>"token"</code> y <code>"token_hash"</code>. Debe copiar el valor del campo <code>"token"</code>.
+                </div>
+                <div class="modal-footer" style="margin-top: 1.25rem;">
+                    <button type="button" id="btn-clear-token" class="btn btn-danger btn-sm">Borrar Token</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Guardar y Conectar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Contenedor flotante de Notificaciones Toast -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts de la Aplicación -->
+    <script src="/dashboard/js/api.js"></script>
+    <script src="/dashboard/js/charts.js"></script>
+    <script src="/dashboard/js/app.js"></script>
+</body>
+</html>
