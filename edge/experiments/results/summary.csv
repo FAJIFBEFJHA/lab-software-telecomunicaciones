@@ -1,0 +1,7 @@
+scenario,mode,accepted_unique,delivered_unique,pending_final,failed_final,recovery_eligible,recovery_pct,duplicate_receipts,duplicate_effects,conflicts,received_telemetry_requests,received_config_gets,received_request_body_bytes,max_entries_per_request,local_ack_mean_ms,local_ack_max_ms,receiver_ack_mean_ms,receiver_ack_max_ms,input_sha256
+individual,Individual,24,24,0,0,,,0,0,0,24,0,4038,1,7.640,40.226,46.238,127.962,fc561a5c42efcd7c28f673fa2885ae9c1c4978c6e84a506e52bdebbfa49e074b
+batch,Batch,24,24,0,0,,,0,0,0,6,0,4146,5,7.303,34.162,538.608,1019.823,fc561a5c42efcd7c28f673fa2885ae9c1c4978c6e84a506e52bdebbfa49e074b
+outage,Individual,4,4,0,0,4,100.000,0,0,0,4,0,672,1,16.281,36.208,2743.475,3161.715,14b5e533a387d2e68a985bb3819697de70a9708e59b0fb562e9e949e21df56de
+abrupt_restart,Individual,1,1,0,0,1,100.000,0,0,0,2,0,336,1,36.719,36.719,343.370,343.370,ef550dc177808726a426598ee297ac0402eee7fd9a04f3124ac93a886d8cb971
+lost_ack_batch,Batch,5,5,0,0,5,100.000,5,0,0,2,0,1718,5,12.412,34.012,1150.664,1188.970,2b298e2df44dfdc9ad208b9c33c2f46be4c0b8e3e517fe7b03d68c32a5774295
+control,Individual,2,2,0,0,,,0,0,0,2,2,336,1,20.685,33.277,49.791,50.476,7a113cafa21ecad67b7fb618e61c9f9bb0beda1e96ecd03d53680052f005104d

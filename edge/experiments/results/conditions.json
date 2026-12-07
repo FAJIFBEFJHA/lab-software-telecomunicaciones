@@ -1,0 +1,22 @@
+{
+  "recorded_utc": "2026-12-07T17:19:11.6167215+00:00",
+  "runtime": ".NET 10.0.12",
+  "platform": "Microsoft Windows 10.0.26300",
+  "architecture": "X64",
+  "transport": "HTTP/1.1 loopback",
+  "input_samples": 24,
+  "input_nodes": 2,
+  "input_spacing_ms": 100,
+  "max_batch_samples": 5,
+  "batch_wait_ms": 1000,
+  "delivery_poll_ms": 50,
+  "http_timeout_ms": 5000,
+  "delivery_jitter_ms": 0,
+  "processing_window_s": 10,
+  "processing_threshold_pct": 75,
+  "processing_poll_ms": 50,
+  "configuration_poll_ms": 2000,
+  "producer_and_observer_poll_ms": 250,
+  "condition_deadline_ms": 20000,
+  "application_bytes": "Complete telemetry request bodies read at simulated receiver"
+}

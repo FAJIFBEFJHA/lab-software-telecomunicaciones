@@ -1,0 +1,2 @@
+node_id,window_start_utc,window_end_utc,threshold_percent,total_samples,active_samples,activity_ratio,threshold_reached
+virtual-01,2026-12-07T17:19:00.0000000+00:00,2026-12-07T17:19:10.0000000+00:00,75,4,2,0.5,0
