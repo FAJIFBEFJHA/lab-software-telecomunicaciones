@@ -13,7 +13,7 @@ public enum AcceptanceResult
     CapacityExceeded
 }
 
-public sealed class SqliteTelemetryStore : IDisposable
+public sealed partial class SqliteTelemetryStore : IDisposable
 {
     private readonly SemaphoreSlim writer = new(1, 1);
     private readonly EdgeSettings settings;
@@ -48,6 +48,8 @@ public sealed class SqliteTelemetryStore : IDisposable
 
         command.CommandText = "PRAGMA synchronous=FULL;";
         command.ExecuteNonQuery();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        command.Transaction = transaction;
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS telemetry_messages (
                 node_id TEXT NOT NULL,
@@ -65,6 +67,9 @@ public sealed class SqliteTelemetryStore : IDisposable
                 ON telemetry_messages (node_id, next_retry_at, received_at, seq) WHERE status = 'Pending';
             """;
         command.ExecuteNonQuery();
+        InitializeProcessing(command);
+        InitializeConfigurations(command);
+        transaction.Commit();
     }
 
     public Task<AcceptanceResult> AcceptAsync(TelemetryMessage message, CancellationToken cancellationToken) =>

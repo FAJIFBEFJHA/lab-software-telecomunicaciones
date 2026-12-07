@@ -6,7 +6,7 @@ namespace Edge.Api.Services;
 public sealed class TelemetryValidator
 {
     public const int MaximumBodyBytes = 16_384;
-    private const long MaximumSafeInteger = 9_007_199_254_740_991;
+    internal const long MaximumSafeInteger = 9_007_199_254_740_991;
     private const long MaximumUnixSeconds = 253_402_300_799;
 
     public TelemetryMessage Validate(string payload)

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Edge.Api.Configuration;
 using Edge.Api.Models;
+using static Edge.Api.Services.BackendResponse;
 
 namespace Edge.Api.Services;
 
@@ -13,9 +14,7 @@ internal sealed class BackendTelemetryClient(
     ILogger<BackendTelemetryClient> logger)
 {
     internal const string ClientName = "TelemetryBackend";
-    private const int MaximumReceiptBytes = 64 * 1024;
     private static readonly DeliveryResult Confirmed = new(TelemetryStatus.Delivered, null);
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static SocketsHttpHandler CreateHandler(DeliverySettings delivery)
     {
@@ -35,7 +34,7 @@ internal sealed class BackendTelemetryClient(
     public async Task<DeliveryResult[]> SendAsync(IReadOnlyList<DeliveryAttempt> attempts, CancellationToken stoppingToken)
     {
         var nodeId = attempts[0].NodeId;
-        var token = credentials.GetDeliveryToken(nodeId);
+        var token = credentials.GetToken(nodeId);
         if (token is null)
         {
             return Repeat(new DeliveryResult(TelemetryStatus.Failed, "missing_node_credentials"));
@@ -78,15 +77,15 @@ internal sealed class BackendTelemetryClient(
             }
 
             var invalid = Retry(batch ? "invalid_batch_receipt" : "invalid_receipt", retryNotBefore);
-            if (response.Content.Headers.ContentLength > MaximumReceiptBytes)
+            using var document = await ReadJsonAsync(response.Content, cancellation);
+            try
+            {
+                return document is null ? Repeat(invalid) : ReadReceipt(document.RootElement, invalid);
+            }
+            catch (InvalidOperationException)
             {
                 return Repeat(invalid);
             }
-
-            var buffer = new byte[MaximumReceiptBytes + 1];
-            using var stream = await response.Content.ReadAsStreamAsync(cancellation);
-            int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellation);
-            return length > MaximumReceiptBytes ? Repeat(invalid) : ReadReceipt(buffer.AsMemory(0, length), invalid);
         }
         catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
         {
@@ -100,31 +99,17 @@ internal sealed class BackendTelemetryClient(
 
         DeliveryResult[] Repeat(DeliveryResult result) => Enumerable.Repeat(result, attempts.Count).ToArray();
 
-        DeliveryResult[] ReadReceipt(ReadOnlyMemory<byte> bytes, DeliveryResult invalid)
+        DeliveryResult[] ReadReceipt(JsonElement root, DeliveryResult invalid)
         {
-            try
-            {
-                _ = StrictUtf8.GetCharCount(bytes.Span);
-                using var document = JsonDocument.Parse(bytes);
-                var root = document.RootElement;
-                var data = Property(root, "data");
-                if (Property(root, "ok").ValueKind != JsonValueKind.True ||
-                    !IsString(Property(Property(root, "meta"), "api_version"), "v1") ||
-                    !IsString(Property(data, "node_id"), nodeId))
-                {
-                    return Repeat(invalid);
-                }
-
-                if (batch)
-                {
-                    return ReadBatchResults(Property(data, "results"), attempts, invalid);
-                }
-                return [IsInteger(Property(data, "seq"), out var seq) && seq == attempts[0].Seq ? Confirmed : invalid];
-            }
-            catch (Exception error) when (error is JsonException or InvalidOperationException or DecoderFallbackException)
+            if (!TryReadEnvelope(root, nodeId, out var data))
             {
                 return Repeat(invalid);
             }
+            if (batch)
+            {
+                return ReadBatchResults(Property(data, "results"), attempts, invalid);
+            }
+            return [IsInteger(Property(data, "seq"), out var seq) && seq == attempts[0].Seq ? Confirmed : invalid];
         }
     }
 
@@ -231,34 +216,5 @@ internal sealed class BackendTelemetryClient(
             socket.Dispose();
             throw;
         }
-    }
-
-    private static bool IsString(JsonElement field, string expected) =>
-        field.ValueKind == JsonValueKind.String && field.ValueEquals(expected);
-
-    private static bool IsInteger(JsonElement field, out long value)
-    {
-        value = 0;
-        return field.ValueKind == JsonValueKind.Number && field.TryGetInt64(out value);
-    }
-
-    private static JsonElement Property(JsonElement element, string name)
-    {
-        JsonElement result = default;
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var property in element.EnumerateObject())
-            {
-                if (property.NameEquals(name))
-                {
-                    if (result.ValueKind != JsonValueKind.Undefined)
-                    {
-                        return default;
-                    }
-                    result = property.Value;
-                }
-            }
-        }
-        return result;
     }
 }

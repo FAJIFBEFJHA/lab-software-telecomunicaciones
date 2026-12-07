@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -42,7 +43,22 @@ public sealed class NodeCredentials
         return nodesByDigest.GetValueOrDefault(Digest(header.Parameter!));
     }
 
-    internal string? GetDeliveryToken(string nodeId) => tokensByNode.GetValueOrDefault(nodeId);
+    internal IEnumerable<string> NodeIds => tokensByNode.Keys;
+
+    internal string? GetToken(string nodeId) => tokensByNode.GetValueOrDefault(nodeId);
+
+    internal string? AuthenticateRequest(HttpRequest request)
+    {
+        var authorization = request.Headers.Authorization;
+        return authorization.Count == 1 ? Authenticate(authorization[0]) : null;
+    }
+
+    internal static bool IsTransportAllowed(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        return context.Request.IsHttps || (address is not null &&
+            IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address));
+    }
 
     private static bool IsToken(string? value) =>
         value is { Length: 64 } && value.All(character =>

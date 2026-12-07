@@ -1,0 +1,12 @@
+scenario,elapsed_ms,event,detail
+outage,6942.781,backend_stopped,
+outage,9658.729,backend_restored,
+abrupt_restart,11353.516,edge_killed,pid=20220;exit_code=-1
+abrupt_restart,11929.571,edge_restarted,pid=25352
+control,14559.017,order_accepted,version=1;interval_ms=1500
+control,14559.470,simulated_pending_observed,
+control,16408.238,producer_applied,version=1;interval_ms=1500
+control,18171.314,simulated_report_observed,version=1;interval_ms=1500
+control,18171.620,order_to_backend_poll_ms,1608.670
+control,18171.625,order_to_producer_ms,1849.219
+control,18171.625,order_to_simulated_report_ms,3612.295

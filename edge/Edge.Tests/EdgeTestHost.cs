@@ -82,12 +82,23 @@ internal sealed class EdgeTestHost : IAsyncDisposable
         return connection;
     }
 
-    public long Count()
+    public long Count() => ReadCount("SELECT COUNT(*) FROM telemetry_messages;");
+
+    public long ReadCount(string sql)
     {
         using var connection = OpenDatabase();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM telemetry_messages;";
+        command.CommandText = sql;
         return (long)command.ExecuteScalar()!;
+    }
+
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition())
+        {
+            await Task.Delay(20, deadline.Token);
+        }
     }
 
     private async Task StartApplicationAsync()
@@ -96,7 +107,7 @@ internal sealed class EdgeTestHost : IAsyncDisposable
             $"--contentRoot={directory}", "--urls=http://127.0.0.1:0",
             $"--Edge:DatabasePath={DatabasePath}", $"--Edge:Capacity={capacity}", "--Edge:WriteTimeoutSeconds=1",
             $"--Edge:Nodes:virtual-01={NodeToken}", $"--Edge:Nodes:esp32-02={OtherToken}",
-            "--Logging:LogLevel:Default=Warning", .. configuration
+            "--Logging:LogLevel:Default=Warning", "--Edge:ConfigurationSync:Enabled=false", .. configuration
         ], configureServices);
         await app.StartAsync();
         Client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()), DefaultRequestVersion = HttpVersion.Version11 };

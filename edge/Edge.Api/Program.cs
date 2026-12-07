@@ -9,6 +9,12 @@ public static class Program
 {
     public static async Task Main(string[] args)
     {
+        if (args is ["--show-windows", var databasePath])
+        {
+            WindowReport.Print(databasePath, Console.Out);
+            return;
+        }
+
         await using var app = Build(args);
         await app.RunAsync();
     }
@@ -43,7 +49,10 @@ public static class Program
         }).ConfigurePrimaryHttpMessageHandler(() => BackendTelemetryClient.CreateHandler(settings.Delivery))
             .RemoveAllLoggers();
         builder.Services.AddSingleton<BackendTelemetryClient>();
+        builder.Services.AddSingleton<BackendConfigurationClient>();
         builder.Services.AddHostedService<TelemetryDeliveryWorker>();
+        builder.Services.AddHostedService<ProcessingWorker>();
+        builder.Services.AddHostedService<ConfigurationSyncWorker>();
         builder.Services.AddControllers().AddJsonOptions(options =>
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 

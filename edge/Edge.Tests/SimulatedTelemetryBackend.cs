@@ -20,6 +20,20 @@ internal sealed class SimulatedTelemetryBackend : IAsyncDisposable
 
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["--campaign", var apiPath, var outputPath])
+        {
+            try
+            {
+                await EdgeCampaign.RunAsync(apiPath, outputPath);
+                return 0;
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error);
+                return 1;
+            }
+        }
+
         var port = 5090;
         var status = 201;
         if (args.Length > 2 ||

@@ -1,7 +1,8 @@
 namespace Edge.Api.Configuration;
 
 internal sealed record EdgeSettings(
-    string DatabasePath, int Capacity, int WriteTimeoutSeconds, DeliverySettings Delivery)
+    string DatabasePath, int Capacity, int WriteTimeoutSeconds, DeliverySettings Delivery,
+    ProcessingSettings Processing, ConfigurationSyncSettings ConfigurationSync)
 {
     public static EdgeSettings Load(IConfigurationSection settings, string contentRoot)
     {
@@ -15,8 +16,42 @@ internal sealed record EdgeSettings(
                 "Configure Edge:DatabasePath, Edge:Capacity y Edge:WriteTimeoutSeconds con valores validos.");
         }
 
-        return new EdgeSettings(Path.GetFullPath(path, contentRoot), capacity, timeout,
-            DeliverySettings.Load(settings.GetSection("Delivery")));
+        var delivery = DeliverySettings.Load(settings.GetSection("Delivery"));
+        return new EdgeSettings(Path.GetFullPath(path, contentRoot), capacity, timeout, delivery,
+            ProcessingSettings.Load(settings.GetSection("Processing")),
+            ConfigurationSyncSettings.Load(settings.GetSection("ConfigurationSync"), delivery.BackendUrl));
+    }
+}
+
+internal sealed record ConfigurationSyncSettings(bool Enabled, TimeSpan PollInterval)
+{
+    public static ConfigurationSyncSettings Load(IConfigurationSection settings, Uri? backendUrl)
+    {
+        var enabled = settings.GetValue("Enabled", backendUrl is not null);
+        var poll = settings.GetValue("PollMilliseconds", 2000);
+        if (poll < 1 || (enabled && backendUrl is null))
+        {
+            throw new InvalidOperationException(
+                "Edge:ConfigurationSync requiere un intervalo positivo y, al habilitarlo, Edge:Delivery:BackendUrl.");
+        }
+
+        return new ConfigurationSyncSettings(enabled, TimeSpan.FromMilliseconds(poll));
+    }
+}
+
+internal sealed record ProcessingSettings(int WindowSeconds, int ThresholdPercent, TimeSpan PollInterval)
+{
+    public static ProcessingSettings Load(IConfigurationSection settings)
+    {
+        var seconds = settings.GetValue("WindowSeconds", 10);
+        var threshold = settings.GetValue("ThresholdPercent", 75);
+        var poll = settings.GetValue("PollMilliseconds", 500);
+        if (seconds < 1 || threshold is < 0 or > 100 || poll < 1)
+        {
+            throw new InvalidOperationException("Configure valores validos en Edge:Processing.");
+        }
+
+        return new ProcessingSettings(seconds, threshold, TimeSpan.FromMilliseconds(poll));
     }
 }
 

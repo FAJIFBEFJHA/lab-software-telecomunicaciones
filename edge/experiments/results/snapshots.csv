@@ -1,0 +1,10 @@
+scenario,stage,elapsed_ms,accepted,processed,pending,sending,delivered,failed,sample_attempts,connection_errors_in_queue,receiver_unique,receiver_telemetry_requests,receiver_telemetry_bytes
+individual,final,3179.081,24,24,0,0,24,0,24,0,24,24,4038
+batch,final,6923.316,24,24,0,0,24,0,24,0,24,6,4146
+outage,offline,9651.603,4,4,3,1,0,0,2,1,0,0,0
+outage,final,10692.923,4,4,0,0,4,0,5,0,4,4,672
+abrupt_restart,before_kill,11350.004,1,1,0,1,0,0,1,0,0,1,168
+abrupt_restart,after_kill,11356.121,1,1,0,1,0,0,1,0,0,1,168
+abrupt_restart,final,11932.499,1,1,0,0,1,0,2,0,1,2,336
+lost_ack_batch,final,13876.186,5,5,0,0,5,0,10,0,5,2,1718
+control,final,18173.594,2,2,0,0,2,0,2,0,2,2,336

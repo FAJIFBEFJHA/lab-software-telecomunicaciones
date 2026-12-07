@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using Edge.Api.Models;
@@ -24,13 +23,12 @@ public sealed class TelemetryController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Receive(CancellationToken cancellationToken)
     {
-        if (!Request.IsHttps && !IsLoopback(HttpContext.Connection.RemoteIpAddress))
+        if (!NodeCredentials.IsTransportAllowed(HttpContext))
         {
             return Failure(403, "https_required", "Utilice HTTPS fuera de loopback.");
         }
 
-        var authorization = Request.Headers.Authorization;
-        var authenticatedNode = authorization.Count == 1 ? credentials.Authenticate(authorization[0]) : null;
+        var authenticatedNode = credentials.AuthenticateRequest(Request);
         if (authenticatedNode is null)
         {
             Response.Headers.WWWAuthenticate = "Bearer";
@@ -111,7 +109,4 @@ public sealed class TelemetryController(
     private IActionResult Failure(int status, string code, string message,
         IReadOnlyDictionary<string, string>? details = null) =>
         StatusCode(status, new TelemetryFailure(new ApiError(code, message, details ?? new Dictionary<string, string>())));
-
-    private static bool IsLoopback(IPAddress? address) =>
-        address is not null && IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
 }
