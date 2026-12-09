@@ -7,7 +7,8 @@ if (!cert || !key) throw Error("Uso: node receptor.mjs certificado.pem clave.pem
 const tokens = new Map(["02","03"].map(n => [n.repeat(32), "esp32-" + n]));
 const states = new Map();
 const server = https.createServer({cert: fs.readFileSync(cert), key: fs.readFileSync(key)}, async (req,res) => {
-  const node = tokens.get(req.headers.authorization?.replace(/^Bearer /,""));
+  const bearer = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization ?? "");
+  const node = bearer && tokens.get(bearer[1]);
   const reply = (code,data) => {
     res.writeHead(code, {"Content-Type":"application/json"});
     res.end(JSON.stringify({ok:code===200 || code===201,data,meta:{api_version:"v1"}}));
@@ -37,6 +38,7 @@ const server = https.createServer({cert: fs.readFileSync(cert), key: fs.readFile
     s.pending=null;
     s.last={seq:m.seq,raw};
     console.log(Date.now(),node,m.seq,m.extensions.interval_ms);
+    if (self && m.seq === 1) { res.destroy(); return; } // Simula pérdida del acuse tras aceptar.
     return reply(201,{node_id:node,seq:m.seq});
   } catch {return reply(400,{});}
 });
@@ -61,6 +63,20 @@ if(self){
         const [rc,b]=await call(n,"/api/v1/telemetry",body);assert.equal(rc,code);
         if(code<300) assert.deepEqual(b,{ok:true,data:{node_id:node,seq:0},meta:{api_version:"v1"}});
       }
+      const path = "/api/v1/telemetry";
+      const next = JSON.stringify({...JSON.parse(m),seq:1,value:1,
+        extensions:{pir_simulated:true,config_version:1,interval_ms:2000}});
+      const gap = JSON.stringify({...JSON.parse(next),seq:3});
+      assert.equal((await call(n,path,gap))[0],409);
+      await assert.rejects(call(n,path,next),{code:"ECONNRESET"});
+      assert.equal((await call(n,path,next+" "))[0],409);
+      const [duplicate,ack] = await call(n,path,next);
+      assert.equal(duplicate,200);
+      assert.deepEqual(ack.data,{node_id:node,seq:1});
+      const following = JSON.stringify({...JSON.parse(next),seq:2,value:0});
+      assert.equal((await call(n,path,following))[0],201);
+      assert.equal((await call(n==="02"?"03":"02",path,following))[0],400);
+      assert.equal((await call("99",path,following))[0],401);
     }
     console.log("OK: receptor HTTPS, dos identidades, configuraciones, reintento y acuse");
   }finally{server.close();}

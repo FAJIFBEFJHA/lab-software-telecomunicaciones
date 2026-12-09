@@ -27,3 +27,5 @@ Para verificar las dos compilaciones en Windows desde la raíz del repositorio, 
     powershell -ExecutionPolicy Bypass -File .\firmware\lab3\tests\compilar.ps1
 
 El script verifica ambos perfiles e informa cuáles fallan. Puede seleccionar otra placa con el parámetro -Board.
+
+La autoprueba también corta la conexión después de registrar seq=1 y antes de responder. Para ambos nodos comprueba que la repetición alterada recibe 409, la idéntica recibe 200 y seq=2 recibe 201. Verifica además un salto de secuencia, la identidad cruzada y una credencial desconocida. Los tiempos impresos por la autoprueba corresponden al cliente de prueba en la computadora.
