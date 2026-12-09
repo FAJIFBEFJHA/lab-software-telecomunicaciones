@@ -30,17 +30,17 @@ inline State initial(uint64_t next) {
   return s;
 }
 
-inline bool prepare(State& s, int rssi) {
+inline bool prepare(State& s, int rssi, const char* nodeId, uint64_t version, uint32_t interval) {
   if (!valid(s) || s.body[0] || s.next > MAX_SEQ || rssi < -127 || rssi > 0) return false;
   State candidate = s;
   candidate.pendingSeq = s.next;
   candidate.next++;
   // PIR alternado por secuencia; no se lee ningun GPIO. Hora deliberadamente null.
   const int length = snprintf(candidate.body, sizeof(candidate.body),
-      "{\"node_id\":\"esp32-02\",\"seq\":%llu,\"timestamp\":null,\"value\":%u,"
-      "\"rssi\":%d,\"extensions\":{\"pir_simulated\":true,\"pir_source\":\"sequence_parity\"}}",
-      static_cast<unsigned long long>(candidate.pendingSeq),
-      static_cast<unsigned>(candidate.pendingSeq % 2), rssi);
+      "{\"node_id\":\"%s\",\"seq\":%llu,\"timestamp\":null,\"value\":%u,"
+      "\"rssi\":%d,\"extensions\":{\"pir_simulated\":true,\"pir_source\":\"sequence_parity\",\"config_version\":%llu,\"interval_ms\":%lu}}",
+      nodeId, static_cast<unsigned long long>(candidate.pendingSeq),
+      static_cast<unsigned>(candidate.pendingSeq % 2), rssi, static_cast<unsigned long long>(version), static_cast<unsigned long>(interval));
   if (length < 0 || static_cast<size_t>(length) >= sizeof(candidate.body)) return false;
   s = candidate;
   return true;
