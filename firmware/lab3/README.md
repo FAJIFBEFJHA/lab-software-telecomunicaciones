@@ -21,3 +21,9 @@ Resultado comprobado en computadora: la autoprueba HTTPS del receptor pasó para
 
 ### Prueba de la política usada por el sketch
 Desde firmware/lab3, ejecute `clangd --check=tests/policy.cpp` o `c++ -std=c++11 -fsyntax-only tests/policy.cpp`. Las aserciones se evalúan sobre SamplingPolicy.h, que el firmware usa para aceptar versiones y decidir cuándo generar la siguiente muestra. Se comprobaron el límite de 4999/5000 ms, el de 1999/2000 ms, el desbordamiento de millis(), la precisión de versión y el rechazo de intervalos y versiones inválidos. Resultado de clangd: 0 errores. Son pruebas con tiempos de entrada controlados. La medición de tiempos de llegada por HTTPS sigue pendiente.
+
+Para verificar las dos compilaciones en Windows desde la raíz del repositorio, con el paquete de placas ESP32 instalado, ejecute:
+
+    powershell -ExecutionPolicy Bypass -File .\firmware\lab3\tests\compilar.ps1
+
+El script verifica ambos perfiles e informa cuáles fallan. Puede seleccionar otra placa con el parámetro -Board.
