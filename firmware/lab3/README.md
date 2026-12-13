@@ -32,3 +32,13 @@ La autoprueba también corta la conexión después de registrar seq=1 y antes de
 
 ## IP manual (Arduino-ESP32 3.3.8)
 En secrets_02.h y secrets_03.h configure SERVER_IP con la IPv4 del servidor HTTPS sin esquema ni puerto, SERVER_TLS_PORT con su puerto y SERVER_TLS_NAME con el nombre DNS incluido en el certificado. Si ya existen esos archivos, agregue la línea SERVER_IP del ejemplo. Ambos nodos pueden usar el mismo destino y deben tener tokens distintos. DirectServerTlsClient conecta por IP y conserva el nombre para Host, SNI y verificación del certificado en GET y POST. No requiere descubrimiento UDP ni resolución DNS del servidor. El reloj sigue necesitando sincronización para TLS.
+
+## Captura física del 13 de diciembre de 2026
+
+Se compilaron ambos perfiles y se probaron por separado en una placa. Para repetir la transición con una configuración ya guardada, detenga el receptor anterior y ejecute desde firmware/lab3 con un nombre de CSV nuevo fuera del repositorio:
+
+    node tests/receptor.mjs "$env:TEMP/lab3-cert.pem" "$env:TEMP/lab3-key.pem" --capturar "$env:TEMP/transicion-03.csv"
+
+Use el certificado cuyo nombre y CA están configurados en la placa. La primera consulta puede devolver 503 hasta recibir la versión efectiva. El receptor solicita una versión superior a 5000 ms y, tras cuatro muestras de esa versión, otra a 2000 ms. El primer registro de cada versión queda sin delta para evitar mezclar periodos.
+
+En esp32-03, la versión 2 (secuencias 176 a 179) produjo intervalos de 5164, 4860 y 4941 ms. La versión 3 (180 a 304) produjo 124 intervalos con mediana de 2007 ms y media de 2214 ms. Las llegadas variaron entre 536 y 8466 ms. Se verificó el cambio de ritmo en el receptor HTTPS independiente. Quedan pendientes la comprobación simultánea con dos placas y la integración con Edge.
