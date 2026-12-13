@@ -11,7 +11,7 @@ final class Database
 {
     public static function connect(): PDO
     {
-        $path = dirname(__DIR__) . '/config/database.local.php';
+        $path = PrivateConfig::path('database.local.php');
         if (!is_file($path)) {
             throw new RuntimeException('Falta config/database.local.php; copie el ejemplo y configure sus credenciales.');
         }

@@ -18,12 +18,9 @@ final class TelemetryController
                 header('Allow: POST');
                 throw new ApiException(405, 'method_not_allowed', 'Utilice POST.');
             }
-            $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-            if (!preg_match('/\ABearer ([a-f0-9]{64})\z/i', $auth, $match)) {
-                throw new ApiException(401, 'unauthorized', 'Token ausente o invalido.');
-            }
+            $token = RestAuth::bearerToken();
             $pdo = Database::connect();
-            $device = (new DeviceRepository($pdo))->authenticate($match[1]);
+            $device = (new DeviceRepository($pdo))->authenticate($token);
             if (!$device) {
                 throw new ApiException(401, 'unauthorized', 'Token ausente o invalido.');
             }

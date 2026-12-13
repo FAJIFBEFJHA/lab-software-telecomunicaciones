@@ -16,6 +16,14 @@ final class ApiController
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         try {
+            $lab3 = Lab3Controller::dispatch((string) $path, $_SERVER['REQUEST_METHOD']);
+            if ($lab3 !== null) {
+                [$status, $data] = $lab3;
+                http_response_code($status);
+                echo json_encode(['ok' => true, 'data' => $data, 'meta' => ['api_version' => 'v1']],
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                return;
+            }
             $resourceId = null;
             if ($path === '/api/v1/devices') { $route = 'devices'; $method = 'GET'; }
             elseif ($path === '/api/v1/events') { $route = 'events'; $method = 'GET'; }
@@ -23,7 +31,7 @@ final class ApiController
                 $resourceId = $match[1]; $route = $match[2]; $method = $route === 'config' ? 'PUT' : 'GET';
             } else { throw new ApiException(404, 'not_found', 'Ruta no disponible.'); }
             if ($_SERVER['REQUEST_METHOD'] !== $method) {
-                header('Allow: ' . $method);
+                header('Allow: ' . ($route === 'devices' ? 'GET, POST' : $method));
                 throw new ApiException(405, 'method_not_allowed', 'Metodo no permitido.');
             }
             $pdo = Database::connect();

@@ -102,7 +102,7 @@ final class ManagementRepository
         }
     }
 
-    private static function utc(?string $date): ?string
+    public static function utc(?string $date): ?string
     {
         return $date === null ? null : str_replace(' ', 'T', $date) . 'Z';
     }
