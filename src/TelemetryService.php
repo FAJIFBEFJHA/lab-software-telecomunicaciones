@@ -8,6 +8,8 @@ use stdClass;
 
 final class TelemetryService
 {
+    public const MAX_SAFE_INTEGER = 9007199254740991;
+
     private DeviceRepository $devices;
     private TelemetryRepository $telemetry;
 
@@ -63,11 +65,10 @@ final class TelemetryService
         foreach (array_diff(array_keys($data), [...$required, 'extensions']) as $field) {
             $errors[$field] = 'Campo desconocido; utilice extensions.';
         }
-        if (!isset($data['node_id']) || !is_string($data['node_id'])
-            || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $data['node_id'])) {
+        if (!ApiInput::isNodeId($data['node_id'] ?? null)) {
             $errors['node_id'] = 'Identificador invalido.';
         }
-        if (!isset($data['seq']) || !is_int($data['seq']) || $data['seq'] < 0 || $data['seq'] > 9007199254740991) {
+        if (self::sequence($data['seq'] ?? null) === null) {
             $errors['seq'] = 'Debe ser entero entre 0 y 9007199254740991.';
         }
         if (array_key_exists('timestamp', $data) && $data['timestamp'] !== null
@@ -94,6 +95,11 @@ final class TelemetryService
         $data['extensions'] = self::canonical($extensions);
         $data['value'] = (int) $data['value'];
         return $data;
+    }
+
+    public static function sequence(mixed $value): ?int
+    {
+        return is_int($value) && $value >= 0 && $value <= self::MAX_SAFE_INTEGER ? $value : null;
     }
 
     private static function validExtension(mixed $value, int $depth = 0): bool

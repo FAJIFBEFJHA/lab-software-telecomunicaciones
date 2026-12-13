@@ -5,6 +5,31 @@ namespace Lab2;
 
 final class ApiInput
 {
+    public static function isNodeId(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $value) === 1;
+    }
+
+    public static function jsonBody(int $maxBytes, ?string &$raw = null, int $depth = 32): \stdClass
+    {
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBytes) {
+            self::invalid('body', "Maximo $maxBytes bytes.");
+        }
+        $raw = file_get_contents('php://input', false, null, 0, $maxBytes + 1);
+        if ($raw === false || strlen($raw) > $maxBytes) {
+            self::invalid('body', "Maximo $maxBytes bytes.");
+        }
+        try {
+            $payload = json_decode($raw, false, $depth, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new ApiException(400, 'malformed_json', 'JSON malformado o demasiado profundo.');
+        }
+        if (!$payload instanceof \stdClass) {
+            self::invalid('body', 'Debe ser un objeto JSON.');
+        }
+        return $payload;
+    }
+
     public static function invalid(string $field, string $message): never
     {
         throw new ApiException(422, 'validation_error', 'Parametros invalidos.', [$field => $message]);
@@ -48,12 +73,7 @@ final class ApiInput
     public static function configuration(): array
     {
         self::query([]);
-        $raw = file_get_contents('php://input', false, null, 0, 16385);
-        if ($raw === false || strlen($raw) > 16384) { self::invalid('body', 'Maximo 16384 bytes.'); }
-        try { $payload = json_decode($raw, false, 32, JSON_THROW_ON_ERROR); }
-        catch (\JsonException) { throw new ApiException(400, 'malformed_json', 'JSON malformado o demasiado profundo.'); }
-        if (!$payload instanceof \stdClass) { self::invalid('body', 'Debe ser un objeto JSON.'); }
-        $fields = get_object_vars($payload);
+        $fields = get_object_vars(self::jsonBody(16384));
         if (array_diff(array_keys($fields), ['key', 'value'])) { self::invalid('body', 'Solo se admiten key y value.'); }
         if (!isset($fields['key']) || !is_string($fields['key'])
             || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $fields['key'])) {
