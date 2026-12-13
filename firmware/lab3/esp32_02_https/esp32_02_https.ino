@@ -154,7 +154,31 @@ bool load() {
          && prefs.getBytes("state", &state, sizeof(state)) == sizeof(state) && e1::valid(state);
 }
 
+IPAddress manualServerIP;
+
+// TCP usa la IP manual. Host, SNI y validacion TLS usan SERVER_TLS_NAME.
+class DirectServerTlsClient : public WiFiClientSecure {
+  IPAddress serverIP;
+public:
+  explicit DirectServerTlsClient(IPAddress address) : serverIP(address) {}
+  using WiFiClientSecure::connect;
+  int connect(const char* host, uint16_t port) override {
+    return connect(host, port, 3000);
+  }
+  int connect(const char* host, uint16_t port, int32_t timeout) override {
+    if (!host || strcmp(host, SERVER_TLS_NAME) || port != SERVER_TLS_PORT
+        || static_cast<uint32_t>(serverIP) == 0
+        || !_CA_cert || !_CA_cert[0] || _use_insecure) return 0;
+    _timeout = timeout;  // La sobrecarga de seis argumentos utiliza este timeout.
+    return WiFiClientSecure::connect(serverIP, port,
+                                     SERVER_TLS_NAME, _CA_cert, nullptr, nullptr);
+  }
+};
+
+
 bool configured() {
+  if (!manualServerIP.fromString(SERVER_IP) || !static_cast<uint32_t>(manualServerIP)
+      || !SERVER_TLS_NAME[0] || !SERVER_TLS_PORT) return false;
   if (!strcmp(WIFI_SSID, "REEMPLAZAR") || !strcmp(WIFI_PASSWORD, "REEMPLAZAR")
       || strlen(DEVICE_TOKEN) != 64 || !strstr(TLS_ROOT_CA, "-----BEGIN CERTIFICATE-----")) return false;
   for (const char* p = DEVICE_TOKEN; *p; ++p)
@@ -207,7 +231,7 @@ bool validAck(const AckBuffer& body) {
 
 e1::Outcome transmit(uint32_t& serverWait) {
   serverWait = 0;
-  WiFiClientSecure tls;
+  DirectServerTlsClient tls(manualServerIP);
   tls.setCACert(TLS_ROOT_CA);  // CA + hostname + vigencia. Nunca setInsecure().
   tls.setHandshakeTimeout(5);
   HTTPClient http;
@@ -264,7 +288,7 @@ bool restoreConfig() {
 }
 
 void pollConfig() {
-  WiFiClientSecure tls;
+  DirectServerTlsClient tls(manualServerIP);
   tls.setCACert(TLS_ROOT_CA);
   tls.setHandshakeTimeout(3);
   HTTPClient http;
@@ -295,7 +319,7 @@ void pollConfig() {
   cJSON_Delete(root);
 }
 void communication(void*) {
-  if (!configured()) stop("completar secrets.h y CA");
+  if (!configured()) stop("revisar IP, nombre TLS, puerto, CA y credenciales del nodo");
   if (!halted && (!load() || !restoreConfig())) stop("NVS invalida/no disponible; no reinicializar automaticamente");
   uint32_t retryStart = 0, retryWait = 0, clockLog = millis() - 15000;
   uint32_t sampleStart = millis() - applied.interval;

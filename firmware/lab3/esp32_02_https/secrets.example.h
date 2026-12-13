@@ -2,6 +2,7 @@
 // Copiar a secrets_02.h o secrets_03.h (ignorados). Nunca versionar valores reales.
 constexpr char WIFI_SSID[] = "REEMPLAZAR";
 constexpr char WIFI_PASSWORD[] = "REEMPLAZAR";
+constexpr char SERVER_IP[] = "192.168.1.100";  // Ejemplo: IPv4 del servidor HTTPS.
 constexpr char SERVER_TLS_NAME[] = "telemetry.lab.test";
 constexpr uint16_t SERVER_TLS_PORT = 8443;
 // Token hexadecimal de 64 caracteres perteneciente SOLO a este nodo.
