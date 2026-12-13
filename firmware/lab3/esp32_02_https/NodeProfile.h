@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 #ifndef LAB3_NODE
 #define LAB3_NODE 2
 #endif
@@ -22,3 +23,18 @@ constexpr char NODE_STORAGE[] = "e1-esp32-03";
 #else
 #error "LAB3_NODE debe ser 2 o 3"
 #endif
+
+#ifndef LAB3_CONFIG_POLL_MS
+#define LAB3_CONFIG_POLL_MS 2000U
+#endif
+static_assert(LAB3_CONFIG_POLL_MS > 0 && LAB3_CONFIG_POLL_MS <= 0x7fffffffU,
+              "LAB3_CONFIG_POLL_MS debe ser un periodo positivo en milisegundos");
+constexpr uint32_t CONFIG_POLL_MS = LAB3_CONFIG_POLL_MS;
+
+namespace lab3 {
+constexpr bool validDeviceToken(const char* token, unsigned remaining = 64) {
+  return remaining == 0 ? *token == '\0'
+    : ((*token >= '0' && *token <= '9') || (*token >= 'a' && *token <= 'f'))
+      && validDeviceToken(token + 1, remaining - 1);
+}
+}

@@ -8,10 +8,12 @@
 #include <esp_wifi.h>
 #include <atomic>
 #include <freertos/queue.h>
+#include <mbedtls/x509_crt.h>
 #include <time.h>
 #include "SamplingPolicy.h"
 #include "TelemetryState.h"
 #include "NodeProfile.h"
+#include "TlsValidity.h"
 
 namespace {
 Preferences prefs;
@@ -126,9 +128,6 @@ void pollWifiEvents(bool& hasIP, uint32_t& offlineSince, uint32_t& watchdogAt) {
   }
 }
 
-// HTTPClient conserva el nombre en la URL/Host; TCP usa la IP descubierta.
-// Requiere Arduino-ESP32 3.3.8: sobrecarga IP + nombre para SNI y verificacion SAN.
-
 void stop(const char* reason) {
   halted = true;
   Serial.printf("STOP: %s; pendiente conservado.\n", reason);
@@ -155,6 +154,37 @@ bool load() {
 }
 
 IPAddress manualServerIP;
+uint64_t caNotBefore = 0;
+uint64_t caNotAfter = UINT64_MAX;
+
+uint64_t certificateTime(const mbedtls_x509_time& utc) {
+  return lab3::utcStamp(utc.year, utc.mon, utc.day, utc.hour, utc.min, utc.sec);
+}
+
+bool loadCaValidity() {
+  mbedtls_x509_crt ca;
+  mbedtls_x509_crt_init(&ca);
+  const int result = mbedtls_x509_crt_parse(&ca, reinterpret_cast<const unsigned char*>(TLS_ROOT_CA),
+                                           strlen(TLS_ROOT_CA) + 1);
+  const bool parsed = result == 0 && ca.version != 0;
+  if (parsed) {
+    for (const mbedtls_x509_crt* cert = &ca; cert; cert = cert->next) {
+      const uint64_t notBefore = certificateTime(cert->valid_from);
+      const uint64_t notAfter = certificateTime(cert->valid_to);
+      if (notBefore > caNotBefore) caNotBefore = notBefore;
+      if (notAfter < caNotAfter) caNotAfter = notAfter;
+    }
+  }
+  mbedtls_x509_crt_free(&ca);
+  return parsed && caNotBefore <= caNotAfter;
+}
+
+uint64_t currentUtc() {
+  const time_t now = time(nullptr);
+  struct tm utc{};
+  if (now < MIN_TLS_TIME || !gmtime_r(&now, &utc) || utc.tm_year > 8099) return 0;
+  return lab3::utcStamp(utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec);
+}
 
 // TCP usa la IP manual. Host, SNI y validacion TLS usan SERVER_TLS_NAME.
 class DirectServerTlsClient : public WiFiClientSecure {
@@ -170,8 +200,22 @@ public:
         || static_cast<uint32_t>(serverIP) == 0
         || !_CA_cert || !_CA_cert[0] || _use_insecure) return 0;
     _timeout = timeout;  // La sobrecarga de seis argumentos utiliza este timeout.
-    return WiFiClientSecure::connect(serverIP, port,
-                                     SERVER_TLS_NAME, _CA_cert, nullptr, nullptr);
+    if (!WiFiClientSecure::connect(serverIP, port, SERVER_TLS_NAME, _CA_cert, nullptr, nullptr)) return 0;
+
+    // El core 3.3.8 valida CA y nombre, pero su mbedTLS omite las fechas.
+    // HTTPClient solo envia las cabeceras cuando connect() devuelve exito.
+    const uint64_t now = currentUtc();
+    const mbedtls_x509_crt* cert = getPeerCertificate();
+    bool valid = cert && lab3::validAt(now, caNotBefore, caNotAfter);
+    for (; valid && cert; cert = cert->next) {
+      valid = lab3::validAt(now, certificateTime(cert->valid_from), certificateTime(cert->valid_to));
+    }
+    if (!valid) {
+      Serial.println("HTTPS rechazado: revisar vigencia de la CA/cadena y hora SNTP.");
+      WiFiClientSecure::stop();
+      return 0;
+    }
+    return 1;
   }
 };
 
@@ -180,10 +224,8 @@ bool configured() {
   if (!manualServerIP.fromString(SERVER_IP) || !static_cast<uint32_t>(manualServerIP)
       || !SERVER_TLS_NAME[0] || !SERVER_TLS_PORT) return false;
   if (!strcmp(WIFI_SSID, "REEMPLAZAR") || !strcmp(WIFI_PASSWORD, "REEMPLAZAR")
-      || strlen(DEVICE_TOKEN) != 64 || !strstr(TLS_ROOT_CA, "-----BEGIN CERTIFICATE-----")) return false;
-  for (const char* p = DEVICE_TOKEN; *p; ++p)
-    if (!isxdigit(static_cast<unsigned char>(*p))) return false;
-  return true;
+      || !lab3::validDeviceToken(DEVICE_TOKEN)) return false;
+  return loadCaValidity();
 }
 
 // Acota tambien respuestas sin Content-Length o chunked; nunca imprime el cuerpo.
@@ -278,7 +320,6 @@ struct AppliedConfig {
   uint32_t interval;
 };
 AppliedConfig applied{0, 5000};
-constexpr uint32_t CONFIG_POLL_MS = 10000;
 
 bool restoreConfig() {
   if (!prefs.isKey("config")) return true;
@@ -360,10 +401,6 @@ void communication(void*) {
         sntpStarted = true;
         Serial.println("SNTP iniciado tras obtener IP; TLS sigue exigiendo hora valida.");
       }
-      if (online && time(nullptr) >= MIN_TLS_TIME && e1::elapsed(now, configStart, CONFIG_POLL_MS)) {
-        pollConfig();
-        configStart = millis();
-      }
       if (!online) {
         if (e1::elapsed(now, wifiWatchdogAt, 30000)) {
           Serial.printf("Wi-Fi AVISO sin IP | duracion_ms=%lu estado=%d; no reiniciar una negociacion en curso\n",
@@ -376,6 +413,10 @@ void communication(void*) {
           Serial.println("Esperando hora SNTP para verificar vigencia TLS; no se envia el token.");
           clockLog = now;
         }
+      } else if (e1::elapsed(now, configStart, CONFIG_POLL_MS)) {
+        pollConfig();
+        configStart = millis();
+        // El siguiente ciclo vuelve a medir Wi-Fi, reloj y muestreo tras el GET.
       } else if (e1::elapsed(now, retryStart, retryWait)) {
         if (!state.body[0] && lab3::sampleDue(now, sampleStart, applied.interval)) {
           e1::State candidate = state;

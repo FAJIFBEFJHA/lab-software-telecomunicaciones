@@ -11,3 +11,5 @@ constexpr char DEVICE_TOKEN[] = "REEMPLAZAR";
 constexpr char TLS_ROOT_CA[] = R"PEM(REEMPLAZAR_POR_CA_PEM)PEM";
 // Solo al estrenar NVS: elegir > MAX(seq) existente para este nodo.
 constexpr uint64_t INITIAL_SEQUENCE = 0;
+// Opcional por perfil. Por defecto se consulta cada 2000 ms después de terminar el GET.
+// #define LAB3_CONFIG_POLL_MS 2000U
