@@ -1,0 +1,11 @@
+.runtime/
+Monitor/bin/
+Monitor/obj/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.jsonl
+corrida-*.json
+lab3-*.json
