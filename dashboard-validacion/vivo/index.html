@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor de rendimiento · Lab 3</title>
+  <link rel="stylesheet" href="/monitor.css">
+  <script src="/monitor.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>
+      <h1>Monitor de rendimiento <span>Lab 3</span></h1>
+    </div>
+    <nav aria-label="Vistas">
+      <button id="tab-live" type="button" aria-current="page">Monitor</button>
+      <button id="tab-compare" type="button">Comparación</button>
+    </nav>
+    <div class="controls">
+      <label>Nodo <select id="node"><option value="">Todos</option></select></label>
+      <label>Ventana <select id="range"><option value="60">1 min</option><option value="300">5 min</option><option value="0">Sesión completa</option></select></label>
+      <span id="connection" class="chip"><i></i>Conectando</span>
+      <span class="refresh">Refresco <b>1 s</b></span>
+      <button type="button" id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="contenido" tabindex="-1">
+    <div class="mode" id="mode" hidden></div>
+    <div class="subbar">
+      <div id="sources" class="source-list" aria-label="Estado de las fuentes"></div>
+      <div class="actions">
+        <button id="pause" type="button" aria-pressed="false">Pausar vista</button>
+        <button id="mark" type="button">Marcar evento</button>
+        <button id="reset" type="button">Reiniciar contadores</button>
+        <a class="button" href="/api/exportar" download>Exportar sesión</a>
+      </div>
+    </div>
+    <p class="alert" id="message" role="status" hidden></p>
+    <section id="live" aria-label="Monitorización en tiempo real">
+      <div id="stats" class="stats" aria-label="Indicadores"></div>
+      <div id="charts" class="charts" aria-label="Series sincronizadas"></div>
+      <div id="counters" class="counters" aria-label="Contadores de sesión"></div>
+      <div class="tables">
+        <section class="panel">
+          <header><h2>Últimas ventanas en Edge</h2><span id="windows-age">Sin medición</span></header>
+          <div class="table-scroll">
+            <table><thead><tr><th>Nodo</th><th>Ventana</th><th>Muestras</th><th>Actividad</th><th>Umbral</th><th>Detección</th></tr></thead><tbody id="windows"></tbody></table>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2>Últimas órdenes de control</h2><span>Digital Twin</span></header>
+          <div class="table-scroll">
+            <table><thead><tr><th>Nodo</th><th>Intervalo anterior</th><th>Solicitado</th><th>Convergencia</th></tr></thead>
+            <tbody><tr><td colspan="4" class="missing">Sin fuente operativa de órdenes y convergencia</td></tr></tbody></table>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="comparison" aria-label="Comparación experimental" hidden>
+      <div class="comparison-layout">
+        <section class="panel run-panel"><header><h2>Registrar corrida experimental</h2><span id="run-active"></span></header>
+          <form id="run-form">
+            <label>Etiqueta <input name="label" maxlength="80" required></label>
+            <label>Modo
+              <select name="mode"><option value="individual">Individual</option><option value="batch">Por lotes</option></select>
+            </label>
+            <label>Ventana (s) <input name="seconds" type="number" value="60" min="10" max="3600" required></label>
+            <label class="full">Condiciones equivalentes
+              <textarea name="conditions" rows="2" maxlength="600" required placeholder="Revisión, nodos, cadencia, transporte, línea base y frontera de medida"></textarea>
+            </label>
+            <label class="full">SHA-256 de los originales ofrecidos
+              <input name="inputSha256" pattern="[0-9A-Fa-f]{64}" maxlength="64" spellcheck="false" required>
+            </label>
+            <button class="primary" type="submit">Registrar corrida</button>
+          </form>
+        </section>
+        <section class="panel run-panel"><header><h2>Comparar individual y por lotes</h2><span>Corridas equivalentes</span></header>
+          <div class="pair-controls">
+            <label>Individual <select id="run-individual"></select></label>
+            <label>Por lotes <select id="run-batch"></select></label>
+          </div>
+          <div id="pair-result"></div>
+        </section>
+      </div>
+    </section>
+    <footer><span id="clock">UTC</span><span>Tasas móviles sobre 10 s · Adquisición SQLite cada 2 s</span></footer>
+  </main>
+  <dialog id="event-dialog">
+    <form id="event-form">
+      <h2>Marcar evento experimental</h2>
+      <label>Tipo
+        <select name="kind"><option value="note">Anotación</option><option value="cut_start">Inicio de corte</option><option value="cut_end">Restablecimiento</option><option value="cut_close">Cerrar horizonte de recuperación</option></select>
+      </label>
+      <label>Descripción <input name="label" maxlength="120" required></label>
+      <div class="dialog-actions"><button type="button" id="cancel-mark">Cancelar</button><button type="submit" class="primary">Registrar</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
