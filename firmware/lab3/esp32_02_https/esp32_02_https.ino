@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <cJSON.h>  // Componente JSON de ESP-IDF incluido en Arduino-ESP32 3.3.8.
+#include <esp_mac.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
 #include <atomic>
@@ -360,7 +361,13 @@ void pollConfig() {
   cJSON_Delete(root);
 }
 void communication(void*) {
-  if (!configured()) stop("revisar IP, nombre TLS, puerto, CA y credenciales del nodo");
+  uint8_t factoryMac[6]{};
+  static_assert(sizeof(EXPECTED_FACTORY_MAC) == sizeof(factoryMac), "La MAC esperada debe tener 6 bytes");
+  if (esp_efuse_mac_get_default(factoryMac) != ESP_OK)
+    stop("no se pudo leer la MAC de fabrica");
+  else if (memcmp(factoryMac, EXPECTED_FACTORY_MAC, sizeof(factoryMac)) != 0)
+    stop("MAC de fabrica distinta de la esperada para este perfil");
+  if (!halted && !configured()) stop("revisar IP, nombre TLS, puerto, CA y credenciales del nodo");
   if (!halted && (!load() || !restoreConfig())) stop("NVS invalida/no disponible; no reinicializar automaticamente");
   uint32_t retryStart = 0, retryWait = 0, clockLog = millis() - 15000;
   uint32_t sampleStart = millis() - applied.interval;
