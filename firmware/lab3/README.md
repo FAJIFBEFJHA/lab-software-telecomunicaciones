@@ -106,7 +106,7 @@ Remove-Item Env:LAB3_TEST_PFX_PASSWORD
 ## Preparar las dos placas para la integración física
 
 1. Aprovisionar `esp32-02` y `esp32-03` como nodos `physical` de Lab 3. Configurar sus Bearer privados y distintos en Edge y en los archivos privados `secrets_02.h` y `secrets_03.h`. Trabajar con la [instalación del backend](../../docs/lab3/backend/README.md) y la [configuración HTTPS de Edge](../../edge/README.md#https-con-certificados-confiables).
-2. Copiar `secrets.example.h` a cada nombre privado. Completar `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_IP`, `SERVER_TLS_PORT`, `SERVER_TLS_NAME`, `TLS_ROOT_CA` y `DEVICE_TOKEN`. La IP es la IPv4 LAN de Edge. El nombre debe figurar en el SAN del certificado servido por Kestrel. Mantener acceso a SNTP. Configurar `INITIAL_SEQUENCE` únicamente para una instalación sin estado y comprobar que su rango esté libre.
+2. Copiar `secrets.example.h` a cada nombre privado. Completar `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_IP`, `SERVER_TLS_PORT`, `SERVER_TLS_NAME`, `TLS_ROOT_CA` y `DEVICE_TOKEN`. Guardar en `EXPECTED_FACTORY_MAC` los seis bytes de la MAC de fábrica leída con esptool para ese perfil. Si la MAC difiere, el firmware informa el bloqueo por serie antes de abrir NVS o iniciar Wi-Fi. La IP es la IPv4 LAN de Edge. El nombre debe figurar en el SAN del certificado servido por Kestrel. Mantener acceso a SNTP. Configurar `INITIAL_SEQUENCE` únicamente para una instalación sin estado y comprobar que su rango esté libre.
 3. Identificar el puerto y el perfil de cada placa. Verificar que la distribución de particiones coincida con la que está instalada. El comando siguiente usa la distribución default y conserva NVS al actualizar una placa con esa misma distribución.
 
 ~~~powershell
