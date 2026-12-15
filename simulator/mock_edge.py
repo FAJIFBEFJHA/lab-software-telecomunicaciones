@@ -54,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass  # Simula cliente que dejo de esperar; registro ya aceptado si correspondia
 
     def identify(self):
