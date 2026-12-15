@@ -47,7 +47,8 @@ final class TwinRepository
                 $update->execute($state + ['id' => $node['id']]);
             }
             $this->pdo->commit();
-            return ['node_id' => $nodeId] + $state;
+            $acceptedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            return [['node_id' => $nodeId] + $state, $acceptedAt->format('Y-m-d\TH:i:s.u\Z')];
         } catch (\Throwable $error) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

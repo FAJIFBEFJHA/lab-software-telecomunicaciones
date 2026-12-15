@@ -2,6 +2,9 @@
 param(
     [string]$BaseSQLite,
     [string]$RegistroEdge,
+    [string]$Simulador,
+    [string]$OrdenesTwin,
+    [string]$CapturaRed,
     [string]$Sesiones,
     [string]$OrigenNuGet,
     [ValidateSet('Vivo', 'Aislado')][string]$Modo = 'Vivo',
@@ -28,7 +31,7 @@ if ($Detener) {
 $modeValue = if ($Modo -eq 'Aislado') { 'isolated' } else { 'live' }
 if ($instance) {
     if (!$instance.monitorLab3) { throw "El puerto $Puerto ya está ocupado." }
-    if ($instance.mode -ne $modeValue -or $BaseSQLite -or $RegistroEdge -or $Sesiones) {
+    if ($instance.mode -ne $modeValue -or $BaseSQLite -or $RegistroEdge -or $Sesiones -or $Simulador -or $OrdenesTwin -or $CapturaRed) {
         throw "Hay un monitor abierto en $origin. Detén esa instancia para cambiar las fuentes o el modo."
     }
     if (!$SinAbrir) { Start-Process $origin }
@@ -63,6 +66,9 @@ $settings = @{
     LAB3_MONITOR_PORT = "$Puerto"
     LAB3_MONITOR_DATABASE = $databasePath
     LAB3_MONITOR_LOG = $logPath
+    LAB3_MONITOR_SIMULATOR = $Simulador
+    LAB3_MONITOR_ORDERS = $OrdenesTwin
+    LAB3_MONITOR_NETWORK = $CapturaRed
     LAB3_MONITOR_OUTPUT = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sesiones)
 }
 $old = @{}

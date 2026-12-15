@@ -62,7 +62,8 @@ static IResult Apply(Func<object> action)
     catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
 }
 
-sealed record MonitorOptions(int Port, string Mode, string Database, string? Log, string Output)
+sealed record MonitorOptions(int Port, string Mode, string Database, string? Log, string Output,
+    string? Simulator, string? Orders, string? Network)
 {
     public static MonitorOptions Read()
     {
@@ -79,6 +80,8 @@ sealed record MonitorOptions(int Port, string Mode, string Database, string? Log
         var log = Env("LOG") ?? Path.Combine(local, "Lab3Integration", "service-logs");
         if (!int.TryParse(Env("PORT") ?? "18743", out var port) || port is < 1024 or > 65535)
             throw new ArgumentException("Puerto inválido.");
-        return new(port, mode, database, Path.GetFullPath(log), output);
+        static string? Optional(string name) => Env(name) is { } path ? Path.GetFullPath(path) : null;
+        return new(port, mode, database, Path.GetFullPath(log), output,
+            Optional("SIMULATOR"), Optional("ORDERS"), Optional("NETWORK"));
     }
 }

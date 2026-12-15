@@ -322,7 +322,7 @@ def load_run(args, state_dir):
     return nodes, profile
 
 
-def run_nodes(nodes, duration):
+def run_nodes(nodes, duration, stop_file=None):
     stop_event = threading.Event()
     previous = {sig: signal.signal(sig, lambda *_: stop_event.set()) for sig in (signal.SIGINT, signal.SIGTERM)}
     threads = [threading.Thread(target=node.run, args=(stop_event,)) for node in nodes]
@@ -333,7 +333,7 @@ def run_nodes(nodes, duration):
             thread.start()
             started.append(thread)
         while any(thread.is_alive() for thread in threads) and time.monotonic() < deadline:
-            if stop_event.wait(0.05):
+            if stop_event.wait(0.05) or (stop_file is not None and stop_file.is_file()):
                 break
     finally:
         stop_event.set()
@@ -373,6 +373,7 @@ def main():
     parser.add_argument('--state-dir', type=Path, help='Directorio privado de estado; por defecto .runtime junto a la configuración')
     parser.add_argument('--initialize', action='store_true', help='Autoriza el primer uso de identidades nuevas en un directorio vacío')
     parser.add_argument('--latency-log', action='store_true', help='Registra intentos POST en JSONL dentro del estado privado')
+    parser.add_argument('--stop-file', type=Path, help='Detiene los productores al aparecer este archivo local')
     args = parser.parse_args()
     try:
         if not math.isfinite(args.duration) or args.duration < 0:
@@ -387,9 +388,9 @@ def main():
                     record = partial(write_latency, output, threading.Lock())
                     for node in nodes:
                         node.record = record
-                    run_nodes(nodes, args.duration)
+                    run_nodes(nodes, args.duration, args.stop_file)
             else:
-                run_nodes(nodes, args.duration)
+                run_nodes(nodes, args.duration, args.stop_file)
             summary = summarize(nodes, profile)
             save_atomic(state_dir / '.summary.json', summary)
             print(encoded_json(summary).decode('ascii'), flush=True)

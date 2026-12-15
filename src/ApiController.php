@@ -20,7 +20,8 @@ final class ApiController
             if ($lab3 !== null) {
                 [$status, $data] = $lab3;
                 http_response_code($status);
-                echo json_encode(['ok' => true, 'data' => $data, 'meta' => ['api_version' => 'v1']],
+                $meta = ['api_version' => 'v1'] + ($lab3[2] ?? []);
+                echo json_encode(['ok' => true, 'data' => $data, 'meta' => $meta],
                     JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 return;
             }

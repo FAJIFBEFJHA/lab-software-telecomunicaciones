@@ -163,8 +163,10 @@
         sqliteOld ? "Última cola persistida · " + age(queue?.acquiredAt) : "Pendientes + en envío", "yellow",
         spark(data.sqlSeries.map(point => ({ pending: Number.isFinite(point.pending) ? point.pending + point.sending : null })),
           "pending", "yellow")),
-      stat("Latencia de recepción", null, "ms", "Desde el emisor hasta el acuse durable", "green"),
-      stat("Tráfico hacia backend", bodyIsRate ? bodyRate : bytes, bodyIsRate ? "B/s" : "B",
+      stat("Latencia de recepción", data.producer?.p95, "ms", data.producer?.count
+        ? "Simulador → acuse Edge · p95 · " + data.producer.count + " acuses" : "Simulador → acuse durable de Edge", "green"),
+      stat("Tráfico hacia backend", data.network?.bytes ?? (bodyIsRate ? bodyRate : bytes), !data.network && bodyIsRate ? "B/s" : "B",
+        data.network ? "IPv4 Edge → backend · " + data.network.packets + " paquetes" :
         bodyIsRate ? "Cuerpo HTTP preparado · 10 s" : data.trafficClock === "read" || data.trafficClock === "mixed"
           ? "Cuerpo HTTP preparado · hora de lectura" : "Cuerpo HTTP preparado · acumulado observado", "blue",
         spark(data.trafficSeries, "bodyRate", "blue")),
@@ -209,6 +211,21 @@
       rows.push(row);
     }
     id("windows").replaceChildren(...rows);
+    const orderRows = (data.orders ?? []).map(order => {
+      const row = el("tr");
+      const elapsed = start => Number.isFinite(order.convergedAt) && Number.isFinite(start) && order.convergedAt >= start
+        ? values(order.convergedAt - start, "ms") : "Sin medición";
+      [order.node, number(order.version), values(order.intervalMs, "ms"), elapsed(order.acceptedAt), elapsed(order.ackAt)]
+        .forEach(value => row.append(el("td", "", value)));
+      return row;
+    });
+    if (!orderRows.length) {
+      const row = el("tr"), cell = el("td", "missing", "Sin órdenes observadas");
+      cell.colSpan = 5;
+      row.append(cell);
+      orderRows.push(row);
+    }
+    id("orders").replaceChildren(...orderRows);
   }
 
   function counter(title, value, tone, detail) {

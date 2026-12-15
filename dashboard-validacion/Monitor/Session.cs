@@ -20,6 +20,10 @@ sealed class Session : IAsyncDisposable
     private readonly List<ClosedRecovery> recoveryHistory = [];
     private readonly SortedSet<string> nodes = new(StringComparer.Ordinal);
     private readonly Channel<object> records = Channel.CreateBounded<object>(4096);
+    private readonly Dictionary<(string Node, long Seq, long Attempt, long At), ProducerAck> producerAcks = [];
+    private readonly Dictionary<(string Node, long AckAt), TwinOrder> twinOrders = [];
+    private readonly Dictionary<(long Start, long End), NetworkMeasure> networkMeasures = [];
+    private string simulatorState = "waiting", ordersState = "waiting", networkState = "waiting";
     private readonly Task journal;
     private SourceState sqlite = SourceState.Waiting("Esperando SQLite de Edge.");
     private SourceState log = SourceState.Waiting("Esperando el registro de Edge.");
@@ -206,6 +210,46 @@ sealed class Session : IAsyncDisposable
 
     private IEnumerable<string?> Scopes() => new string?[] { null }.Concat(nodes);
 
+    public void Measurements((JsonElement[] Rows, string State) simulator, (JsonElement[] Rows, string State) orders,
+        (JsonElement[] Rows, string State) network)
+    {
+        lock (gate)
+        {
+            simulatorState = simulator.State;
+            ordersState = orders.State;
+            networkState = network.State;
+            foreach (var row in simulator.Rows)
+            {
+                if (MeasurementLog.String(row, "schema") != "simulator.post_latency.v1" ||
+                    MeasurementLog.String(row, "node_id") is not { } node || MeasurementLog.Long(row, "seq") is not { } seq ||
+                    MeasurementLog.Long(row, "attempt") is not { } attempt || MeasurementLog.Time(row, "ended_utc") is not { } at ||
+                    at < Started || MeasurementLog.Number(row, "duration_ms") is not { } duration ||
+                    MeasurementLog.String(row, "result") is not { } result) continue;
+                var entry = new ProducerAck(node, seq, attempt, at, duration, result);
+                if (producerAcks.TryAdd((node, seq, attempt, at), entry)) Save("producerAck", entry);
+            }
+            foreach (var row in orders.Rows)
+            {
+                if (MeasurementLog.String(row, "schema") != "lab3.twin_order.v1" ||
+                    MeasurementLog.String(row, "node_id") is not { } node || MeasurementLog.Long(row, "version") is not { } version ||
+                    MeasurementLog.Long(row, "interval_ms") is not { } interval || MeasurementLog.Time(row, "put_ack_utc") is not { } ack ||
+                    ack < Started) continue;
+                var entry = new TwinOrder(node, version, interval, ack, MeasurementLog.Time(row, "backend_accepted_utc"),
+                    MeasurementLog.Time(row, "pending_observed_utc"), MeasurementLog.Time(row, "converged_utc"));
+                if (twinOrders.TryAdd((node, ack), entry)) Save("twinOrder", entry);
+            }
+            foreach (var row in network.Rows)
+            {
+                if (MeasurementLog.String(row, "schema") != "lab3.network_window.v1" ||
+                    MeasurementLog.String(row, "layer") != "ipv4" || MeasurementLog.Time(row, "start_utc") is not { } start ||
+                    MeasurementLog.Time(row, "end_utc") is not { } end || end < Started || end <= start ||
+                    MeasurementLog.Long(row, "bytes") is not { } bytes || MeasurementLog.Long(row, "packets") is not { } packets) continue;
+                var entry = new NetworkMeasure(start, end, bytes, packets, "ipv4");
+                if (networkMeasures.TryAdd((start, end), entry)) Save("networkMeasure", entry);
+            }
+        }
+    }
+
     public object View(string? node, int? seconds)
     {
         lock (gate)
@@ -214,6 +258,8 @@ sealed class Session : IAsyncDisposable
             var from = seconds is { } duration ? now - duration * 1000L : Started;
             var sqlSeries = points.Where(row => row.Node == node && row.Point.At >= from).Select(row => row.Point).ToArray();
             var trafficSeries = traffic.Where(row => row.Node == node && row.Point.At >= from).Select(row => row.Point).ToArray();
+            var acks = producerAcks.Values.Where(entry => entry.At >= from && (node is null || entry.Node == node) &&
+                entry.Result is "accepted_new" or "accepted_duplicate").Select(entry => entry.DurationMs).Order().ToArray();
             return new
             {
                 Id, Started, Now = now, From = from, options.Mode, Nodes = nodes.ToArray(), Sqlite = sqlite, Log = log,
@@ -223,6 +269,11 @@ sealed class Session : IAsyncDisposable
                 Windows = windows.Where(row => node is null || row.Node == node).OrderByDescending(row => row.Start).Take(12).ToArray(),
                 Counters = Count(node), CountersPartial = incompleteCounters, Recovery = GetRecovery(node, now), ActiveRun = activeRun,
                 JournalDropped = dropped, Warning = journalError ?? persistenceError, CounterBaseline = baseline,
+                Producer = new { State = simulatorState, Count = acks.Length, P95 = Metrics.Percentile(acks, .95) },
+                Orders = twinOrders.Values.Where(entry => entry.AckAt >= from && (node is null || node == entry.Node))
+                    .OrderByDescending(entry => entry.AckAt).Take(12).ToArray(), OrdersState = ordersState,
+                Network = node is null ? networkMeasures.Values.Where(entry => entry.End >= from).MaxBy(entry => entry.End) : null,
+                NetworkState = networkState,
                 TrafficClock = haveUntimedPosts ? (haveTimedPosts ? "mixed" : "read") : haveTimedPosts ? "event" : "unknown"
             };
         }
@@ -377,6 +428,8 @@ sealed class Session : IAsyncDisposable
                 SchemaVersion = 1, Id, Started, Mode = options.Mode, ExportedAt = Clock.Now(), Sqlite = sqlite, Log = log,
                 Samples = samples.Values.ToArray(), LogEvents = events.ToArray(), Marks = marks.ToArray(),
                 SampleObservations = sampleHistory.ToArray(), ProcessingObservations = windowHistory.ToArray(),
+                ProducerAcks = producerAcks.Values.ToArray(), TwinOrders = twinOrders.Values.ToArray(),
+                NetworkMeasures = networkMeasures.Values.ToArray(),
                 SqlPoints = points.ToArray(), TrafficPoints = traffic.ToArray(), Windows = windows.ToArray(),
                 Recovery = GetRecovery(null, Clock.Now()), RecoveryHistory = recoveryHistory.ToArray(),
                 Runs = runs.Where(r => r.Plan.SessionId == Id).ToArray(),

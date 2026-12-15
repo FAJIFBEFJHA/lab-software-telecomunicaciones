@@ -165,7 +165,8 @@ sealed class EdgeLog(string? configured)
         if (!Directory.Exists(configured)) return null;
         return new DirectoryInfo(configured).EnumerateFiles("edge*")
             .Where(f => (f.Extension.Equals(".log", StringComparison.OrdinalIgnoreCase) ||
-                f.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase)) &&
+                f.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ||
+                f.Extension.Equals(".out", StringComparison.OrdinalIgnoreCase)) &&
                 !f.Name.Contains("stderr", StringComparison.OrdinalIgnoreCase) &&
                 !f.Name.Contains("error", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(f => f.CreationTimeUtc).ThenByDescending(f => f.LastWriteTimeUtc)

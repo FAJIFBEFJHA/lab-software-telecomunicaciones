@@ -75,7 +75,7 @@ Copia el ejemplo fuera del repositorio. Usa un origen sin credenciales, ruta, co
 
 ## Aprovisionar los tres nodos para preintegración
 
-Procedimiento para la ventana futura en la laptop. Usa el backend de Lab 3 y las configuraciones privadas descritas en `OPERACION-HOTSPOT-LAB3.md`.
+El ejecutor `scripts/lab3/vivo.py preintegrar` automatiza el alta en el backend y la verificación en la laptop. El procedimiento siguiente describe el contrato de alta y el entorno privado de `OPERACION-HOTSPOT-LAB3.md`.
 
 1. Elige tres identidades virtuales nuevas y comprueba disponibilidad con la consulta de dispositivos del backend y el inventario privado. Si ya fueron aprovisionadas, recupera sus credenciales y estados originales. Mantén las identidades de placas y las de ejecuciones históricas fuera de este plan.
 2. Desde la laptop, haz un `POST /api/v1/devices` al backend configurado con el Bearer administrativo, por HTTPS o por el loopback de backend. El cuerpo lleva `node_id`, `name` y `kind: "virtual"`. Asegura que el cliente no sigue redirecciones. En 201, captura `data.token` directamente en el almacén privado y valida `data.node_id`. Un 200 reutiliza un alta compatible y no devuelve token. Ante 409 o 401/403, revisa identidad o permiso antes de seguir.
@@ -128,4 +128,4 @@ $edgeDll = Join-Path $edgeTemp 'edge\Edge.Api\bin\Release\net10.0\Edge.Api.dll'
 py -3.13 -B simulator/tests/integration_edge.py $edgeDll
 ```
 
-La prueba usa SQLite y versiones de configuración de una instancia aislada. La preintegración en la laptop y la campaña T01–T07 se realizan en ventanas distintas.
+La prueba usa SQLite y versiones de configuración de una instancia aislada. La campaña utiliza `scripts/lab3/`, que registra cada ventana con su alcance.
