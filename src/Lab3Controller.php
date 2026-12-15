@@ -61,7 +61,8 @@ final class Lab3Controller
         if (count(get_object_vars($payload)) !== 1 || !TwinRepository::validInterval($interval)) {
             ApiInput::invalid('interval_ms', 'Se requiere un entero entre 1000 y 60000.');
         }
-        return [200, $twin->putConfiguration($nodeId, $interval)];
+        [$configuration, $acceptedAt] = $twin->putConfiguration($nodeId, $interval);
+        return [200, $configuration, ['accepted_at' => $acceptedAt]];
     }
 
     private static function requireRole(array $principal, string $role): void

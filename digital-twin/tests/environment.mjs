@@ -215,7 +215,8 @@ export async function environment(work, cleanup) {
     console.log('PASS entorno aislado PHP ' + (await run('PHP', php, ['-r', 'echo PHP_VERSION;'])) +
         ' y MariaDB ' + dbVersion.trim() + ' en loopback.');
     return {
-        backend, twin, edge, tokens, passwords, relay,
+        backend, backendPort, twin, edge, tokens, passwords, relay,
+        query: (sql) => mysql('USE lab3;\n' + sql),
         privateValues: [...Object.values(tokens), ...Object.values(tokens).map(hash), ...Object.values(passwords), ...loginHashes],
         async register(id, kind) {
             const body = await json(backend, '/api/v1/devices', 201,
@@ -225,15 +226,18 @@ export async function environment(work, cleanup) {
         },
         stopBackend() { return backendProcess.stop(); },
         restartBackend() { backendProcess = upstream(); },
-        startEdge(nodeToken) {
+        startEdge(nodeToken, settings = {}) {
             const dll = join(repo, 'edge/Edge.Api/bin/Release/net10.0/Edge.Api.dll');
+            const nodes = typeof nodeToken === 'string' ? { 'virtual-demo': nodeToken } : nodeToken;
             const process = start(work, 'edge', 'dotnet', [dll, '--urls', edge], {
-                'Edge__Nodes__virtual-demo': nodeToken, Edge__DatabasePath: join(work, 'edge.sqlite'),
+                ...Object.fromEntries(Object.entries(nodes).map(([id, token]) => ['Edge__Nodes__' + id, token])),
+                Edge__DatabasePath: join(work, 'edge.sqlite'),
                 Edge__Delivery__Enabled: 'true', Edge__Delivery__BackendUrl: backend,
                 Edge__Delivery__PollMilliseconds: '150', Edge__ConfigurationSync__PollMilliseconds: '200',
-                Edge__ConfigurationSync__Enabled: 'true',
+                Edge__ConfigurationSync__Enabled: 'true', ...settings,
             });
             cleanup.push(() => process.stop());
+            return process;
         },
     };
 }

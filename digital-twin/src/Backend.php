@@ -29,7 +29,7 @@ final class Backend
 
     public function nodes(bool $operator): array
     {
-        $data = $this->request('GET', '/api/v1/twin/nodes', $this->config['read_bearer']);
+        $data = $this->request('GET', '/api/v1/twin/nodes', $this->config['read_bearer'])->data;
         if (!is_array($data)) {
             self::invalid();
         }
@@ -73,14 +73,20 @@ final class Backend
     public function setInterval(string $node, int $interval): array
     {
         $path = '/api/v1/twin/nodes/' . rawurlencode($node) . '/config';
-        $data = $this->request('PUT', $path, $this->config['control_bearer'], ['interval_ms' => $interval]);
+        $receipt = $this->request('PUT', $path, $this->config['control_bearer'], ['interval_ms' => $interval]);
+        $data = $receipt->data;
         if (!$data instanceof stdClass || ($data->node_id ?? null) !== $node || ($data->interval_ms ?? null) !== $interval) {
             self::invalid();
         }
-        return ['node_id' => $node] + self::state($data);
+        $result = ['node_id' => $node] + self::state($data);
+        $acceptedAt = $receipt->meta->accepted_at ?? null;
+        if (self::isUtc($acceptedAt)) {
+            $result['accepted_at'] = $acceptedAt;
+        }
+        return $result;
     }
 
-    private function request(string $method, string $path, string $bearer, ?array $data = null): mixed
+    private function request(string $method, string $path, string $bearer, ?array $data = null): stdClass
     {
         $handle = curl_init($this->config['backend_origin'] . $path);
         $body = '';
@@ -136,7 +142,7 @@ final class Backend
             || ($decoded->meta->api_version ?? null) !== 'v1' || !isset($decoded->data)) {
             self::invalid();
         }
-        return $decoded->data;
+        return $decoded;
     }
 
     private static function state(mixed $value): array

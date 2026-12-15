@@ -5,7 +5,20 @@ sealed class Collector(MonitorOptions options, Session session) : BackgroundServ
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
         ReadEdge(new EdgeReader(options.Database), stoppingToken),
-        ReadLog(new EdgeLog(options.Log), stoppingToken));
+        ReadLog(new EdgeLog(options.Log), stoppingToken), ReadMeasurements(stoppingToken));
+
+    private async Task ReadMeasurements(CancellationToken stop)
+    {
+        if (options.Simulator is null && options.Orders is null && options.Network is null) return;
+        var simulator = new MeasurementLog(options.Simulator, "latency-*.jsonl");
+        var orders = new MeasurementLog(options.Orders);
+        var network = new MeasurementLog(options.Network);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        do
+        {
+            session.Measurements(simulator.Read(), orders.Read(), network.Read());
+        } while (await timer.WaitForNextTickAsync(stop));
+    }
 
     private async Task ReadEdge(EdgeReader reader, CancellationToken stop)
     {
