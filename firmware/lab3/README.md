@@ -48,7 +48,7 @@ Se compilaron ambos perfiles y se probaron por separado en una placa. Para repet
 
 Use el certificado cuyo nombre y CA están configurados en la placa. La primera consulta puede devolver 503 hasta recibir la versión efectiva. El receptor solicita una versión superior a 5000 ms y, tras cuatro muestras de esa versión, otra a 2000 ms. El primer registro de cada versión queda sin delta para evitar mezclar periodos.
 
-En esp32-03, la versión 2 (secuencias 176 a 179) produjo intervalos de 5164, 4860 y 4941 ms. La versión 3 (180 a 304) produjo 124 intervalos con mediana de 2007 ms y media de 2214 ms. Las llegadas variaron entre 536 y 8466 ms. Se verificó el cambio de ritmo en el receptor HTTPS independiente. Quedan pendientes la comprobación simultánea con dos placas y la integración con Edge.
+En esp32-03, la versión 2 (secuencias 176 a 179) produjo intervalos de 5164, 4860 y 4941 ms. La versión 3 (180 a 304) produjo 124 intervalos con mediana de 2007 ms y media de 2214 ms. Las llegadas variaron entre 536 y 8466 ms. Se verificó el cambio de ritmo en el receptor HTTPS independiente. La comprobación simultánea de ambas placas y su integración con Edge se completaron durante la campaña integral del 15 de diciembre de 2026, junto con los tres productores virtuales (T01 y T05).
 
 ## Verificación de revisión del PR #8
 
@@ -66,7 +66,7 @@ Referencia `415344b`, con sus seis commits originales, comparada con `main` en `
 - El periodo del GET pasa de 10 000 a 2000 ms por defecto y se puede configurar. Se valida el formato exacto del Bearer antes de iniciar Wi-Fi.
 - GET y POST siguen siendo síncronos en la tarea de comunicaciones y usan el mismo diseño de NVS. Al regresar de un GET, el ciclo siguiente vuelve a medir Wi-Fi y `millis()` antes de muestrear. Esto evita fechar el muestreo con el tiempo previo a una consulta lenta. Los plazos de TCP, handshake y espera de lectura configurados son 1500/3000/1500 ms para GET y 3000/5000/5000 ms para POST. Las fases y los reintentos pueden retrasar las muestras. Los datos físicos originales muestran variación y no aíslan la causa de cada retraso.
 - Se comprobó en `libmbedx509.a` de 3.3.8 que `mbedtls_x509_time_is_past` y `mbedtls_x509_time_is_future` devuelven 0 sin consultar la fecha. El cliente ahora comprueba vigencia antes de entregar el socket a HTTPClient. Se conservaron CA, nombre de servidor, SNI e IPv4 manual.
-- Se revisó la recuperación de los dos registros NVS. `config` recupera versión e intervalo válidos. `state` guarda en un solo blob la secuencia reservada y el cuerpo pendiente. Se confirma la escritura antes de transmitir y se limpia el pendiente después de un acuse válido. El core ejecuta `nvs_set_blob` seguido de `nvs_commit`. Los espacios `e1-esp32-02` y `e1-esp32-03` y el formato del pendiente se conservan. Queda pendiente verificar un reinicio físico con ambos registros presentes.
+- Se revisó la recuperación de los dos registros NVS. `config` recupera versión e intervalo válidos. `state` guarda en un solo blob la secuencia reservada y el cuerpo pendiente. Se confirma la escritura antes de transmitir y se limpia el pendiente después de un acuse válido. El core ejecuta `nvs_set_blob` seguido de `nvs_commit`. Los espacios `e1-esp32-02` y `e1-esp32-03` y el formato del pendiente se conservan. En esta revisión preliminar no se verificó un reinicio físico con ambos registros presentes; la campaña integral posterior no acredita específicamente ese escenario.
 
 ### Comandos de regresión
 
@@ -101,7 +101,7 @@ Remove-Item Env:LAB3_TEST_PFX_PASSWORD
 | Aserciones C++ | Pasaron con el compilador Xtensa, incluida la variante del perfil 3 a 3500 ms. Se cubrieron token mal formado, caducidad, certificado aún no válido, límites UTC y reloj ausente. |
 | Receptor HTTPS independiente | Pasó la autoprueba original para las dos identidades tras las correcciones. |
 | Edge .NET real por HTTPS | Con IP de loopback y SNI `telemetry.lab.test`, ambas identidades consultaron 0/5000 y luego 1/2000. Los POST dieron 201, 200 al repetir el original y 409 al cambiar ese mismo contenido. Edge denegó el token en mayúsculas con 401 y la identidad cruzada con 403. El cliente de prueba rechazó SAN y CA discordantes. |
-| Validación de fechas en computadora | OpenSSL aceptó el certificado de prueba con CA y nombre correctos y lo rechazó con fecha posterior a su vencimiento. Esta prueba y las aserciones verifican los casos de fecha en computadora. El handshake del firmware corregido en ESP32 queda pendiente de la integración física. |
+| Validación de fechas en computadora | OpenSSL aceptó el certificado de prueba con CA y nombre correctos y lo rechazó con fecha posterior a su vencimiento. Esta prueba y las aserciones verifican los casos de fecha en computadora. La integración física posterior confirmó la comunicación HTTPS de ambas placas con Edge; los casos negativos de vigencia, CA y SAN en las placas no quedan acreditados por esta prueba en computadora. |
 
 ## Preparar las dos placas para la integración física
 
