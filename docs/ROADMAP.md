@@ -1,5 +1,7 @@
 # ROADMAP — Laboratorio 2: backend multinodo y demostración
 
+> **Archivo histórico del Laboratorio 2:** no utilizar este documento como arquitectura, plan operativo o evidencia del Lab 3. Consultar el [README vigente del Lab 3](../README.md).
+
 > **Nota de navegación (19/11/2026):** este documento conserva el checkpoint histórico del Laboratorio 2 del 25/10/2026. La presentación del 28/10 ya ocurrió; las menciones a actividades «pendientes» describen el estado de aquel checkpoint, no una lista vigente de tareas. El repositorio se denomina ahora `FAJIFBEFJHA/lab-software-telecomunicaciones`. Para encontrar código, pruebas y evidencias, consulte [MAPA_DEL_PROYECTO.md](MAPA_DEL_PROYECTO.md). Las rutas anteriores de `C:\Proyecto\...` reflejan el entorno histórico de la laptop y no se actualizan retrospectivamente.
 
 
