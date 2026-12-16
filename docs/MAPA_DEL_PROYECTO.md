@@ -1,5 +1,7 @@
 # Mapa del proyecto — Software de Telecomunicaciones
 
+> **Archivo histórico del Laboratorio 2:** no utilizar este documento como arquitectura, plan operativo o evidencia del Lab 3. Consultar el [README vigente del Lab 3](../README.md).
+
 **Actualizado:** 19/11/2026. **Alcance:** estructura versionada del Laboratorio 2; no constituye una nueva prueba ni una certificación del estado actual de los servicios.
 
 ## Qué copia contiene qué
